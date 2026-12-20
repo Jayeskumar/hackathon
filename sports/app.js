@@ -319,8 +319,8 @@ function athletePayload() {
 function updateSyncBadge() {
   const b = $('syncBadge'), n = pending();
   if (isOnline() && !n) { b.className = 'sync on'; b.textContent = '● ' + t('syncOnline'); }
-  else if (n) { b.className = 'sync wait'; b.textContent = `● ${n} ${t('syncPending')}`; }
-  else { b.className = 'sync off'; b.textContent = '● ' + t('syncLocal'); }
+  else if (n && isOnline() !== false) { b.className = 'sync wait'; b.textContent = `● ${n} ${t('syncPending')}`; }
+  else { b.className = 'sync off'; b.textContent = '● ' + t('syncLocal') + (n ? ` (${n})` : ''); }
 }
 async function doFlush() {
   const last = await flush((left) => updateSyncBadge());
