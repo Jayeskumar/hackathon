@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1020" />
+  <title>Thiran · Sports Talent Assessment</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../">
+      <span class="logo">திறன்</span>
+      <div>
+        <div class="brand-name">Thiran</div>
+        <div class="brand-sub" data-i18n="tagline">AI sports talent test · runs offline</div>
+      </div>
+    </a>
+    <nav class="tabs">
+      <button class="tab active" data-view="test" data-i18n="tabTest">Test</button>
+      <button class="tab" data-view="board" data-i18n="tabBoard">Leaderboard</button>
+    </nav>
+    <div class="lang">
+      <button id="langEn" class="chip active">EN</button>
+      <button id="langTa" class="chip">தமிழ்</button>
+    </div>
+  </header>
+
+  <main id="viewTest" class="view">
+    <section class="stage-col">
+      <div class="tests" id="tests">
+        <button class="test active" data-test="squats"><span class="ti">🦵</span><b data-i18n="tSquats">Squats</b><small data-i18n="t30">30 s</small><em id="bestSquats">—</em></button>
+        <button class="test" data-test="situps"><span class="ti">🧘</span><b data-i18n="tSitups">Sit-ups</b><small data-i18n="t30side">30 s · side view</small><em id="bestSitups">—</em></button>
+        <button class="test" data-test="jump"><span class="ti">⬆️</span><b data-i18n="tJump">Vertical jump</b><small data-i18n="t3tries">best of 3</small><em id="bestJump">—</em></button>
+      </div>
+
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hud-tl"><div class="pill" id="modePill" data-i18n="practice">Practice</div><div class="fps" id="fps"></div></div>
+        <div class="timer" id="timer" hidden>30</div>
+        <div class="counter" id="counter">
+          <div class="count" id="count">0</div>
+          <div class="count-sub"><span data-i18n="valid">valid</span> · <span class="rej" id="rejCount">0</span> <span data-i18n="rejected">rejected</span></div>
+        </div>
+        <div class="gauge" id="gauge"><div class="gauge-fill" id="gaugeFill"></div><div class="gauge-target"></div></div>
+        <div class="feedback" id="feedback" hidden></div>
+        <div class="countdown" id="countdown" hidden>3</div>
+        <div class="placeholder" id="placeholder">
+          <div class="ph-icon">🏃</div>
+          <div class="ph-title" data-i18n="phTitle">Stand 2–3 m from the camera, full body visible</div>
+          <div class="ph-sub" data-i18n="phSub">Pose AI runs on this device. No coach, internet or API key needed.</div>
+          <div class="loading" id="loading">Loading AI model…</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="camBtn" disabled data-i18n="startCam">Start camera</button>
+        <button class="btn go" id="testBtn" disabled data-i18n="startTest">Start 30 s test</button>
+        <label class="btn"><span data-i18n="useVideo">Use video file</span><input type="file" id="fileInput" accept="video/*" hidden /></label>
+        <button class="btn gold" id="cardBtn" data-i18n="showCard">Talent card</button>
+      </div>
+
+      <details class="setup" open>
+        <summary data-i18n="athlete">Athlete</summary>
+        <div class="grid3">
+          <label><span data-i18n="name">Name</span><input id="aName" value="Guest" /></label>
+          <label><span data-i18n="age">Age</span><input id="aAge" type="number" min="8" max="40" value="17" /></label>
+          <label><span data-i18n="gender">Gender</span><select id="aGender"><option value="M" data-i18n="male">Male</option><option value="F" data-i18n="female">Female</option></select></label>
+          <label><span data-i18n="district">District</span><select id="aDistrict"></select></label>
+          <label><span data-i18n="college">School / college</span><input id="aCollege" value="Crescent Institute" /></label>
+          <label><span data-i18n="height">Height (cm)</span><input id="aHeight" type="number" min="100" max="220" value="168" /></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="side-col">
+      <div class="card live">
+        <div class="card-h" data-i18n="live">Live</div>
+        <div class="stats">
+          <div><small id="angleLabel" data-i18n="kneeAngle">Knee angle</small><b id="vAngle">—</b></div>
+          <div><small data-i18n="form">Form</small><b id="vForm">—</b></div>
+          <div><small data-i18n="visible">Body</small><b id="vVisible">—</b></div>
+        </div>
+        <p class="hint" id="hint"></p>
+      </div>
+
+      <div class="card">
+        <div class="card-h" data-i18n="results">This athlete</div>
+        <div class="results">
+          <div><span>🦵 <span data-i18n="tSquats">Squats</span></span><b id="rSquats">—</b><i id="gSquats"></i></div>
+          <div><span>🧘 <span data-i18n="tSitups">Sit-ups</span></span><b id="rSitups">—</b><i id="gSitups"></i></div>
+          <div><span>⬆️ <span data-i18n="tJump">Vertical jump</span></span><b id="rJump">—</b><i id="gJump"></i></div>
+        </div>
+        <div class="overall"><span data-i18n="overall">Overall</span><b id="rOverall">—</b></div>
+        <div class="sport" id="rSport"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h" data-i18n="events">Events</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </section>
+  </main>
+
+  <main id="viewBoard" class="view" hidden>
+    <section class="board">
+      <div class="board-h">
+        <div><h2 data-i18n="boardTitle">Leaderboard</h2><p class="muted" data-i18n="boardSub">Find talent by district and college. Saved on this device.</p></div>
+        <div class="filters">
+          <select id="fDistrict"></select>
+          <select id="fGroup">
+            <option value="athlete" data-i18n="byAthlete">Athletes</option>
+            <option value="college" data-i18n="byCollege">Colleges</option>
+            <option value="district" data-i18n="byDistrict">Districts</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="table"><thead id="bHead"></thead><tbody id="bBody"></tbody></table></div>
+      <div class="controls"><button class="btn" id="seedBtn" data-i18n="seed">Add sample athletes</button><button class="btn danger" id="clearBtn" data-i18n="clear">Clear</button></div>
+    </section>
+  </main>
+
+  <div class="modal" id="cardModal" hidden>
+    <div class="pcard-wrap">
+      <div class="pcard" id="pcard"></div>
+      <div class="controls center">
+        <button class="btn gold" id="saveBtn" data-i18n="save">Save to leaderboard</button>
+        <button class="btn" data-close data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

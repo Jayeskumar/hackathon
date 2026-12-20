@@ -2,157 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f1115" />
-  <title>Vizhi · Driver Drowsiness Alert</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e0f14" />
+  <title>CODE-AI 7 · Offline AI demos</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0%, #24183a, #0e0f14 55%); color: #eef0fa; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif; display: flex; flex-direction: column; align-items: center; padding: 48px 18px; }
+    .eyebrow { letter-spacing: 4px; font-size: 12px; color: #fbbf24; font-weight: 700; }
+    h1 { font-size: clamp(32px, 6vw, 56px); margin: 6px 0 4px; line-height: 1.05; }
+    p.sub { color: #a3a8c3; margin: 0 0 34px; text-align: center; max-width: 560px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; width: min(900px, 100%); }
+    a.card { display: block; text-decoration: none; color: inherit; background: #171a26; border: 1px solid #2b2f45; border-radius: 20px; padding: 24px; transition: transform .15s, border-color .15s; }
+    a.card:hover { transform: translateY(-3px); border-color: #fbbf24; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #2b2f45; color: #cbd0ea; }
+    .logo { display: inline-block; font-weight: 800; font-size: 22px; padding: 4px 12px; border-radius: 12px; margin: 14px 0 8px; }
+    .v { background: linear-gradient(135deg, #f59e0b, #ef4444); color: #111; }
+    .th { background: linear-gradient(135deg, #8b5cf6, #60a5fa); color: #fff; }
+    h2 { margin: 0 0 6px; font-size: 22px; }
+    .card p { color: #a3a8c3; margin: 0 0 14px; }
+    ul { margin: 0; padding-left: 18px; color: #cbd0ea; font-size: 14px; }
+    .go { margin-top: 16px; font-weight: 700; color: #fbbf24; }
+    footer { margin-top: 40px; color: #6b7090; font-size: 13px; text-align: center; }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">விழி</span>
-      <div>
-        <div class="brand-name">Vizhi</div>
-        <div class="brand-sub" data-i18n="tagline">Driver drowsiness alert · runs offline</div>
-      </div>
-    </div>
-    <nav class="tabs">
-      <button class="tab active" data-view="drive" data-i18n="tabDrive">Drive</button>
-      <button class="tab" data-view="fleet" data-i18n="tabFleet">Fleet</button>
-    </nav>
-    <div class="lang">
-      <button id="langEn" class="chip active">EN</button>
-      <button id="langTa" class="chip">தமிழ்</button>
-    </div>
-  </header>
-
-  <main id="viewDrive" class="view">
-    <section class="stage-col">
-      <div class="stage" id="stage">
-        <video id="video" playsinline muted></video>
-        <canvas id="overlay"></canvas>
-        <div class="pill" id="statusPill"><span class="dot"></span><span id="statusText">Idle</span></div>
-        <div class="fps" id="fps"></div>
-        <div class="warn" id="warnBanner" hidden></div>
-        <div class="alarm" id="alarmOverlay" hidden>
-          <div class="alarm-title" data-i18n="wakeTitle">WAKE UP!</div>
-          <div class="alarm-sub" data-i18n="wakeSub">Eyes closed too long. Stop the vehicle safely.</div>
-          <button class="btn big light" id="ackBtn" data-i18n="ack">I'm awake</button>
-        </div>
-        <div class="calib" id="calibOverlay" hidden>
-          <div class="calib-ring"><span id="calibCount">3</span></div>
-          <div data-i18n="calibrating">Calibrating… look ahead with eyes open</div>
-        </div>
-        <div class="placeholder" id="placeholder">
-          <div class="ph-icon">👁</div>
-          <div class="ph-title" data-i18n="phTitle">Point the camera at the driver's face</div>
-          <div class="ph-sub" data-i18n="phSub">All AI runs on this device. No internet or API key needed.</div>
-          <div class="loading" id="loading">Loading AI models…</div>
-        </div>
-      </div>
-
-      <div class="controls">
-        <button class="btn primary" id="startBtn" disabled data-i18n="start">Start drive</button>
-        <button class="btn" id="calibBtn" disabled data-i18n="recalibrate">Recalibrate</button>
-        <label class="btn" id="fileBtn"><span data-i18n="useVideo">Use video file</span><input type="file" id="fileInput" accept="video/*" hidden /></label>
-        <button class="btn danger" id="endBtn" disabled data-i18n="end">End trip</button>
-      </div>
-
-      <details class="setup" id="setup">
-        <summary data-i18n="settings">Trip &amp; alert settings</summary>
-        <div class="grid2">
-          <label><span data-i18n="driver">Driver name</span><input id="driverName" value="Driver" /></label>
-          <label><span data-i18n="vehicle">Vehicle number</span><input id="vehicleNo" value="TN 01 AB 1234" /></label>
-          <label><span data-i18n="family">Family contact</span><input id="familyName" value="Amma" /></label>
-          <label><span data-i18n="familyPhone">Contact phone</span><input id="familyPhone" value="+91 98400 00000" /></label>
-          <label class="full"><span><span data-i18n="eyeThresh">Alarm after eyes closed for</span> <b id="closeSecLabel">2.0</b> s</span>
-            <input type="range" id="closeSec" min="1" max="4" step="0.5" value="2" /></label>
-          <label class="full check"><input type="checkbox" id="phoneDetect" checked /> <span data-i18n="phoneToggle">Detect phone in hand</span></label>
-        </div>
-      </details>
-    </section>
-
-    <section class="side-col">
-      <div class="card score-card">
-        <div class="ring" id="ring">
-          <svg viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="52" class="ring-bg" />
-            <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg" />
-          </svg>
-          <div class="ring-val"><span id="fatigueVal">0</span><small data-i18n="fatigue">Fatigue score</small></div>
-        </div>
-        <div class="level" id="levelBadge">—</div>
-        <button class="btn small" id="breakBtn" data-i18n="restStops">Nearest rest stops</button>
-      </div>
-
-      <div class="metrics">
-        <div class="metric" id="mEyes"><small data-i18n="eyes">Eyes</small><b id="vEyes">—</b><span class="sub" id="vEar">EAR —</span></div>
-        <div class="metric" id="mBlink"><small data-i18n="blinks">Blinks / min</small><b id="vBlink">—</b><span class="sub" id="vPerclos">PERCLOS —</span></div>
-        <div class="metric" id="mYawn"><small data-i18n="yawns">Yawns</small><b id="vYawn">0</b><span class="sub" id="vJaw">mouth —</span></div>
-        <div class="metric" id="mHead"><small data-i18n="head">Head</small><b id="vHead">—</b><span class="sub" id="vPose">yaw — · pitch —</span></div>
-        <div class="metric" id="mPhone"><small data-i18n="phone">Phone</small><b id="vPhone">—</b><span class="sub" id="vPhoneSub">&nbsp;</span></div>
-        <div class="metric" id="mAlarms"><small data-i18n="alarms">Alarms</small><b id="vAlarms">0</b><span class="sub" id="vTrip">trip 0:00</span></div>
-      </div>
-
-      <div class="card">
-        <div class="card-h" data-i18n="chart">Fatigue over this trip</div>
-        <canvas id="chart" height="120"></canvas>
-      </div>
-
-      <div class="card">
-        <div class="card-h" data-i18n="events">Events</div>
-        <ul class="log" id="log"></ul>
-      </div>
-    </section>
-  </main>
-
-  <main id="viewFleet" class="view" hidden>
-    <section class="fleet">
-      <div class="fleet-h">
-        <h2 data-i18n="fleetTitle">Fleet dashboard</h2>
-        <p class="muted" data-i18n="fleetSub">Trips saved on this device. For bus and truck owners to spot risky drivers.</p>
-      </div>
-      <div class="fleet-stats" id="fleetStats"></div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr>
-            <th data-i18n="thWhen">When</th><th data-i18n="driver">Driver</th><th data-i18n="vehicle">Vehicle</th>
-            <th data-i18n="thDur">Duration</th><th data-i18n="alarms">Alarms</th><th data-i18n="yawns">Yawns</th>
-            <th data-i18n="thDistract">Distractions</th><th data-i18n="thMax">Peak fatigue</th><th data-i18n="thRisk">Risk</th>
-          </tr></thead>
-          <tbody id="fleetBody"></tbody>
-        </table>
-      </div>
-      <div class="controls"><button class="btn" id="seedBtn" data-i18n="seed">Add sample trips</button><button class="btn danger" id="clearBtn" data-i18n="clear">Clear history</button></div>
-    </section>
-  </main>
-
-  <div class="modal" id="smsModal" hidden>
-    <div class="sheet">
-      <div class="sheet-h"><span data-i18n="smsTitle">SMS sent to family (simulated)</span><button class="x" data-close>×</button></div>
-      <div class="phone-mock">
-        <div class="sms-to" id="smsTo"></div>
-        <div class="bubble" id="smsBody"></div>
-      </div>
-    </div>
+  <div class="eyebrow">CODE-AI 7 · TAMIL NADU AI HACKATHON</div>
+  <h1>Offline AI, on any phone.</h1>
+  <p class="sub">All AI runs in the browser on this device. No server, no API key, no internet needed after the page loads, and no video ever leaves the phone.</p>
+  <div class="grid">
+    <a class="card" href="drowsiness/">
+      <span class="tag">Topic 07 · Road safety</span><br />
+      <span class="logo v">விழி</span>
+      <h2>Vizhi: Driver Drowsiness Alert</h2>
+      <p>Wakes a sleepy or distracted driver before an accident.</p>
+      <ul><li>Eyes closed 2 s → siren + voice</li><li>Yawn, look-away and phone detection</li><li>Fatigue score, family SMS, fleet dashboard</li></ul>
+      <div class="go">Open →</div>
+    </a>
+    <a class="card" href="sports/">
+      <span class="tag">Topic 01 · SIH25073</span><br />
+      <span class="logo th">திறன்</span>
+      <h2>Thiran: Sports Talent Assessment</h2>
+      <p>Finds rural sporting talent from a phone camera, with no coach on the ground.</p>
+      <ul><li>Counts squats and sit-ups live, rejects half reps</li><li>Measures vertical jump in cm</li><li>Player card, suggested sport, district leaderboard</li></ul>
+      <div class="go">Open →</div>
+    </a>
   </div>
-
-  <div class="modal" id="breakModal" hidden>
-    <div class="sheet">
-      <div class="sheet-h"><span data-i18n="breakTitle">Take a break</span><button class="x" data-close>×</button></div>
-      <p id="breakMsg" class="muted"></p>
-      <ul class="stops" id="stops"></ul>
-      <p class="tiny muted" data-i18n="sampleNote">Rest stop list is sample data for the demo.</p>
-    </div>
-  </div>
-
-  <div class="modal" id="summaryModal" hidden>
-    <div class="sheet">
-      <div class="sheet-h"><span data-i18n="summaryTitle">Trip summary</span><button class="x" data-close>×</button></div>
-      <div class="summary" id="summary"></div>
-    </div>
-  </div>
-
-  <script type="module" src="app.js"></script>
+  <footer>Built with MediaPipe (on-device) · Tamil &amp; English</footer>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Vizhi — offline driver drowsiness alert.
 // All AI runs in the browser with MediaPipe (Face Landmarker + EfficientDet object detector).
 // No server, no API key, no internet needed once the page is loaded.
-import { FilesetResolver, FaceLandmarker, ObjectDetector, DrawingUtils } from './vendor/vision_bundle.mjs';
+import { FilesetResolver, FaceLandmarker, ObjectDetector, DrawingUtils } from '../shared/vendor/vision_bundle.mjs';
 
 // ---------- i18n ----------
 const T = {
@@ -125,7 +125,7 @@ S = newTrip();
 
 // ---------- Model loading ----------
 async function loadModels() {
-  const fileset = await FilesetResolver.forVisionTasks('./vendor/wasm');
+  const fileset = await FilesetResolver.forVisionTasks('../shared/vendor/wasm');
   const mk = async (delegate) => {
     faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: './models/face_landmarker.task', delegate },
