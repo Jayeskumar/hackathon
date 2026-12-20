@@ -2,6 +2,8 @@
 // MediaPipe Pose Landmarker runs in the browser; reps are counted from 3D joint angles.
 import { FilesetResolver, PoseLandmarker, DrawingUtils } from '../shared/vendor/vision_bundle.mjs';
 import { RepCounter, JumpMeter, angle, leanFromVertical, rating, overall, suggestSport } from './logic.js';
+import { api, checkServer, isOnline, enqueueResult, flush, pending, serverIdFor, registerAthlete, API_BASE } from './api.js';
+import { renderCard } from './card.js';
 
 // ---------- i18n ----------
 const T = {
@@ -14,7 +16,7 @@ const T = {
     athlete: 'Athlete', name: 'Name', age: 'Age', gender: 'Gender', male: 'Male', female: 'Female', district: 'District',
     college: 'School / college', height: 'Height (cm)', live: 'Live', kneeAngle: 'Knee angle', hipAngle: 'Hip angle', hipRise: 'Hip rise',
     form: 'Form', visible: 'Body', results: 'This athlete', overall: 'Overall', events: 'Events',
-    boardTitle: 'Leaderboard', boardSub: 'Find talent by district and college. Saved on this device.',
+    boardTitle: 'Leaderboard', boardSub: 'Find talent by district and college.',
     byAthlete: 'Athletes', byCollege: 'Colleges', byDistrict: 'Districts', seed: 'Add sample athletes', clear: 'Clear',
     save: 'Save to leaderboard', close: 'Close', allDistricts: 'All districts',
     ok: 'OK', notVisible: 'Not visible',
@@ -33,6 +35,9 @@ const T = {
     thRank: '#', thName: 'Athlete', thCollege: 'College', thDistrict: 'District', thAthletes: 'Athletes', thBest: 'Top athlete',
     thAvg: 'Avg overall', thSport: 'Sport', loading: 'Loading AI model…', ready: 'AI ready ✓ (offline)', camErr: 'Camera not available: ',
     indicative: 'Indicative score from a 30 s AI test',
+    syncOnline: 'Synced to server', syncPending: 'waiting to upload', syncLocal: 'Offline · saved on device', scout: 'Scout login',
+    share: 'Copy share link', copied: 'Link copied ✓', boardServer: 'Live from server: all devices', boardLocal: 'This device only (server offline)',
+    evSynced: 'Uploaded to server', evQueued: 'Saved offline, will upload when online', evFlag: 'Flagged for scout review',
   },
   ta: {
     tagline: 'AI விளையாட்டுத் திறன் சோதனை · இணையம் தேவையில்லை', tabTest: 'சோதனை', tabBoard: 'தரவரிசை',
@@ -62,6 +67,9 @@ const T = {
     thRank: '#', thName: 'வீரர்', thCollege: 'கல்லூரி', thDistrict: 'மாவட்டம்', thAthletes: 'வீரர்கள்', thBest: 'சிறந்த வீரர்',
     thAvg: 'சராசரி', thSport: 'விளையாட்டு', loading: 'AI மாடல் ஏற்றப்படுகிறது…', ready: 'AI தயார் ✓ (இணையம் இல்லாமல்)', camErr: 'கேமரா கிடைக்கவில்லை: ',
     indicative: '30 வினாடி AI சோதனையின் தோராய மதிப்பெண்',
+    syncOnline: 'சர்வருடன் ஒத்திசைந்தது', syncPending: 'பதிவேற்றக் காத்திருக்கிறது', syncLocal: 'இணையம் இல்லை · சாதனத்தில் சேமிப்பு', scout: 'தேர்வாளர் உள்நுழைவு',
+    share: 'பகிர்வு இணைப்பை நகலெடு', copied: 'இணைப்பு நகலெடுக்கப்பட்டது ✓', boardServer: 'சர்வரிலிருந்து நேரலை: அனைத்து சாதனங்கள்', boardLocal: 'இந்த சாதனம் மட்டும் (சர்வர் இல்லை)',
+    evSynced: 'சர்வரில் பதிவேற்றப்பட்டது', evQueued: 'சாதனத்தில் சேமிக்கப்பட்டது, இணையம் வந்ததும் பதிவேற்றும்', evFlag: 'தேர்வாளர் சரிபார்ப்புக்குக் குறிக்கப்பட்டது',
   },
 };
 let lang = localStorage.getItem('thiran.lang') || 'en';
@@ -300,6 +308,34 @@ function finishTest() {
   log('y', `${t('evDone')}: ${val} (${rejects[type]} ${t('rejected')})`);
   say(type === 'jump' ? `${results.jump} centimetres` : `${results[type]}`);
   renderResults();
+  submitResult(type);
+}
+
+// ---------- Server sync (offline-first) ----------
+function athletePayload() {
+  return { name: $('aName').value.trim() || 'Guest', age: +$('aAge').value, gender: $('aGender').value,
+    district: $('aDistrict').value, college: $('aCollege').value.trim(), heightCm: +$('aHeight').value };
+}
+function updateSyncBadge() {
+  const b = $('syncBadge'), n = pending();
+  if (isOnline() && !n) { b.className = 'sync on'; b.textContent = '● ' + t('syncOnline'); }
+  else if (n) { b.className = 'sync wait'; b.textContent = `● ${n} ${t('syncPending')}`; }
+  else { b.className = 'sync off'; b.textContent = '● ' + t('syncLocal'); }
+}
+async function doFlush() {
+  const last = await flush((left) => updateSyncBadge());
+  updateSyncBadge();
+  return last;
+}
+async function submitResult(type) {
+  const value = results[type];
+  enqueueResult(athletePayload(), { test: type, value, rejected: rejects[type], formPct: formPct[type] ?? null });
+  updateSyncBadge();
+  const last = await doFlush();
+  if (last?.result) {
+    log('b', t('evSynced'));
+    if (last.result.flagged) log('r', `${t('evFlag')}: ${last.result.flagReason}`);
+  } else log('y', t('evQueued'));
 }
 
 function ratings() {
@@ -320,7 +356,7 @@ function renderResults() {
 }
 
 // ---------- Talent card ----------
-function cardHTML(a) {
+function _unusedCardHTML(a) {
   const tier = a.overall >= 80 ? '' : a.overall >= 65 ? 'silver' : 'bronze';
   const sp = SPORTS[a.sport] || ['🏅', 'sportAll'];
   const stat = (lbl, r, raw) => `<div><small>${t(lbl)}</small><b>${r ?? '–'}</b><span>${raw ?? ''}</span></div>`;
@@ -347,18 +383,32 @@ function currentAthlete() {
     squats: results.squats, situps: results.situps, jump: results.jump, r, overall: overall(r), sport: suggestSport(r), when: Date.now(),
   };
 }
+const cardLabels = (a) => ({ leg: t('leg'), core: t('core'), jump: t('jump'), reps: t('reps'), cm: t('cm'), suggested: t('suggested'),
+  sport: t((SPORTS[a.sport] || [0, 'sportAll'])[1]), male: t('male'), female: t('female') });
+function shareUrl(id) {
+  const u = new URL('card.html', location.href); u.search = '';
+  u.searchParams.set('id', id); if (API_BASE) u.searchParams.set('api', API_BASE);
+  return u.toString();
+}
 function openCard() {
   const a = currentAthlete();
   const pc = $('pcard');
-  if (a.overall == null) { pc.className = 'pcard silver'; pc.innerHTML = `<div class="pc-name">${t('noTests')}</div>`; $('saveBtn').hidden = true; }
+  if (a.overall == null) { pc.className = 'pcard silver'; pc.innerHTML = `<div class="pc-name">${t('noTests')}</div>`; $('saveBtn').hidden = true; $('shareBtn').hidden = true; }
   else {
-    const { tier, html } = cardHTML(a);
-    pc.className = 'pcard ' + tier; pc.innerHTML = html;
-    pc.querySelector('.pc-name').textContent = a.name;
-    pc.querySelector('.pc-meta').textContent = `${a.age} · ${a.gender === 'F' ? t('female') : t('male')} · ${a.college} · ${a.district}`;
+    renderCard(pc, a, cardLabels(a));
     $('saveBtn').hidden = false;
+    const id = serverIdFor(athletePayload());
+    $('shareBtn').hidden = !(isOnline() && id);
+    $('shareBtn').textContent = t('share');
   }
   $('cardModal').hidden = false;
+}
+async function copyShare() {
+  let id = serverIdFor(athletePayload());
+  if (!id) { try { id = (await registerAthlete(athletePayload())).id; } catch { return; } }
+  const url = shareUrl(id);
+  try { await navigator.clipboard.writeText(url); } catch { prompt('Link', url); }
+  $('shareBtn').textContent = t('copied');
 }
 
 // ---------- Leaderboard ----------
@@ -371,24 +421,41 @@ function saveAthlete() {
   b.push(a); saveBoard(b);
   log('b', `${t('evSaved')}: ${a.name} (${a.overall})`);
   $('cardModal').hidden = true;
-  renderBoard();
+  doFlush().then(renderBoard);
 }
-function renderBoard() {
-  const all = loadBoard();
+let boardSeq = 0;
+async function renderBoard() {
+  const seq = ++boardSeq;
   const fd = $('fDistrict');
   const sel = fd.value || '';
+  const group = $('fGroup').value;
+  let server = null;
+  if (isOnline() !== false) {
+    try { server = await api(`/api/leaderboard?group=${group}&district=${encodeURIComponent(sel)}`, { timeout: 4000 }); } catch { server = null; }
+  }
+  if (seq !== boardSeq) return; // a newer render started
+  $('boardSrc').textContent = server ? '🟢 ' + t('boardServer') : '📱 ' + t('boardLocal');
+  $('seedBtn').hidden = $('clearBtn').hidden = !!server;
+  if (server) return renderBoardRows(server.rows, server.districts, sel, group, true);
+  const all = loadBoard();
   const ds = [...new Set(all.map((x) => x.district))].sort();
+  renderBoardRows(all.filter((x) => !sel || x.district === sel), ds, sel, group, false);
+}
+function renderBoardRows(rows, ds, sel, group, grouped) {
+  const fd = $('fDistrict');
   fd.innerHTML = `<option value="">${t('allDistricts')}</option>` + ds.map((d) => `<option>${d}</option>`).join('');
   fd.value = ds.includes(sel) ? sel : '';
-  const rows = all.filter((x) => !fd.value || x.district === fd.value);
-  const group = $('fGroup').value;
   const head = $('bHead'), body = $('bBody');
   body.innerHTML = '';
   const tr = (cells) => { const r = document.createElement('tr'); cells.forEach(([v, cls, html]) => { const td = document.createElement('td'); if (cls) td.className = cls; if (html) td.innerHTML = v; else td.textContent = v; r.append(td); }); body.append(r); };
   const rank = (i) => [`<span class="rank r${i + 1}">${i + 1}</span>`, '', true];
   if (group === 'athlete') {
     head.innerHTML = `<tr><th>${t('thRank')}</th><th>${t('thName')}</th><th>${t('thCollege')}</th><th>${t('thDistrict')}</th><th>🦵</th><th>🧘</th><th>⬆️ cm</th><th>OVR</th><th>${t('thSport')}</th></tr>`;
-    rows.sort((a, b) => b.overall - a.overall).forEach((a, i) => tr([rank(i), [a.name], [a.college], [a.district], [a.squats ?? '–'], [a.situps ?? '–'], [a.jump ?? '–'], [a.overall, 'ovr'], [SPORTS[a.sport]?.[0] ?? '']]));
+    rows.sort((a, b) => b.overall - a.overall).forEach((a, i) => tr([rank(i), grouped ? [`<a href="${shareUrl(a.id)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a>`, '', true] : [a.name], [a.college], [a.district], [a.squats ?? '–'], [a.situps ?? '–'], [a.jump ?? '–'], [a.overall, 'ovr'], [SPORTS[a.sport]?.[0] ?? '']]));
+  } else if (grouped) {
+    const key = group === 'college' ? 'college' : 'district';
+    head.innerHTML = `<tr><th>${t('thRank')}</th><th>${t(key === 'college' ? 'thCollege' : 'thDistrict')}</th><th>${t('thAthletes')}</th><th>${t('thAvg')}</th><th>${t('thBest')}</th></tr>`;
+    rows.forEach((g, i) => tr([rank(i), [g.k], [g.n], [g.avg, 'ovr'], [`${g.best.name} (${g.best.overall})`]]));
   } else {
     const key = group === 'college' ? 'college' : 'district';
     const m = new Map();
@@ -410,6 +477,8 @@ function seedBoard() {
   });
   saveBoard(b); renderBoard();
 }
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Camera ----------
 async function startCamera() {
@@ -444,7 +513,7 @@ function applyLang() {
   $('hint').textContent = t({ squats: 'hintSquats', situps: 'hintSitups', jump: 'hintJump' }[testType]);
   $('testBtn').textContent = t(testType === 'jump' ? 'startJump' : 'startTest');
   if (fbSticky) $('feedback').textContent = t(fbSticky);
-  renderResults(); renderBoard();
+  renderResults(); renderBoard(); updateSyncBadge();
 }
 
 // ---------- Wire up ----------
@@ -455,6 +524,7 @@ $('camBtn').onclick = startCamera;
 $('testBtn').onclick = startTest;
 $('cardBtn').onclick = openCard;
 $('saveBtn').onclick = saveAthlete;
+$('shareBtn').onclick = copyShare;
 $('seedBtn').onclick = seedBoard;
 $('clearBtn').onclick = () => { saveBoard([]); renderBoard(); };
 $('fDistrict').onchange = renderBoard;
@@ -478,10 +548,15 @@ document.addEventListener('keydown', (e) => {
 });
 applyLang();
 selectTest('squats');
+checkServer().then(() => { updateSyncBadge(); renderBoard(); doFlush(); });
+setInterval(() => { if (pending()) doFlush(); }, 15000);
+window.addEventListener('online', () => doFlush());
 
 $('loading').textContent = t('loading');
 loadModel().then(() => {
   $('loading').textContent = t('ready'); $('camBtn').disabled = false;
   window.__thiranReady = true;
-  window.__thiran = { counters, get jump() { return jump; }, get results() { return results; } };
+  window.__thiran = { counters, get jump() { return jump; }, get results() { return results; },
+    // test hook: complete a test as if the timer ended with this score
+    _complete(type, value, rejected = 0) { results[type] = value; rejects[type] = rejected; formPct[type] = 100; renderResults(); return submitResult(type); } };
 }).catch((e) => { $('loading').textContent = 'Model load failed: ' + e.message; console.error(e); });

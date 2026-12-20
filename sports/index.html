@@ -20,6 +20,8 @@
       <button class="tab active" data-view="test" data-i18n="tabTest">Test</button>
       <button class="tab" data-view="board" data-i18n="tabBoard">Leaderboard</button>
     </nav>
+    <span class="sync off" id="syncBadge">●</span>
+    <a class="btn small" href="scout.html" data-i18n="scout">Scout login</a>
     <div class="lang">
       <button id="langEn" class="chip active">EN</button>
       <button id="langTa" class="chip">தமிழ்</button>
@@ -106,7 +108,7 @@
   <main id="viewBoard" class="view" hidden>
     <section class="board">
       <div class="board-h">
-        <div><h2 data-i18n="boardTitle">Leaderboard</h2><p class="muted" data-i18n="boardSub">Find talent by district and college. Saved on this device.</p></div>
+        <div><h2 data-i18n="boardTitle">Leaderboard</h2><p class="muted" data-i18n="boardSub">Find talent by district and college.</p><p class="src" id="boardSrc"></p></div>
         <div class="filters">
           <select id="fDistrict"></select>
           <select id="fGroup">
@@ -126,6 +128,7 @@
       <div class="pcard" id="pcard"></div>
       <div class="controls center">
         <button class="btn gold" id="saveBtn" data-i18n="save">Save to leaderboard</button>
+        <button class="btn" id="shareBtn" hidden>Copy share link</button>
         <button class="btn" data-close data-i18n="close">Close</button>
       </div>
     </div>

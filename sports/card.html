@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e1020" />
+  <title>Thiran · Talent card</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; gap: 18px;
+      background: radial-gradient(circle at 50% 20%, #2a1f55, #0e1020 60%); }
+    .msg { color: var(--muted); text-align: center; }
+    a.cta { color: var(--gold); font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="pcard-wrap"><div class="pcard silver" id="pcard"><div class="pc-name">Loading…</div></div></div>
+  <p class="msg" id="msg">Scored by on-device AI pose detection · <a class="cta" href="./">Take the test →</a></p>
+  <script type="module">
+    import { api } from './api.js';
+    import { renderCard } from './card.js';
+    const SPORT = { jump: 'Basketball · Volleyball · High jump', power: 'Kabaddi · Wrestling · Weightlifting', core: 'Gymnastics · Swimming · Hockey', allround: 'Athletics (sprints) · Football' };
+    const id = new URLSearchParams(location.search).get('id');
+    try {
+      if (!id) throw new Error('No athlete id in the link');
+      const { athlete: a } = await api(`/api/athletes/${encodeURIComponent(id)}`);
+      if (a.overall == null) throw new Error(`${a.name} has not completed a test yet`);
+      renderCard(document.getElementById('pcard'), a, { leg: 'LEG', core: 'CORE', jump: 'JUMP', reps: 'reps', cm: 'cm', suggested: 'SUGGESTED SPORT', sport: SPORT[a.sport] || '', male: 'Male', female: 'Female' });
+      document.title = `${a.name} · ${a.overall} OVR · Thiran`;
+    } catch (e) {
+      document.getElementById('pcard').innerHTML = `<div class="pc-name">Card not available</div><div class="pc-meta"></div>`;
+      document.querySelector('#pcard .pc-meta').textContent = e.message;
+    }
+  </script>
+</body>
+</html>

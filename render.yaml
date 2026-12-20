@@ -1,0 +1,17 @@
+# One-click free hosting of the full stack on Render.com:
+# Render dashboard → New → Blueprint → pick this repo. No credit card for the free plan.
+# Note: the free plan sleeps after 15 min idle (first request then takes ~30 s) and its disk
+# is not persistent, so the SQLite data resets on restart (sample athletes are re-seeded).
+services:
+  - type: web
+    name: thiran
+    runtime: node
+    plan: free
+    buildCommand: echo "no build step"
+    startCommand: node server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: THIRAN_SECRET
+        generateValue: true
+      - key: SCOUT_PASSWORD
+        sync: false

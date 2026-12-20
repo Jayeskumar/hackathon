@@ -140,3 +140,11 @@ button, input, select { font: inherit; color: inherit; }
   .tests { grid-template-columns: 1fr; }
   .brand-sub { display: none; }
 }
+
+/* sync + full-stack bits */
+.sync { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--panel2); white-space: nowrap; }
+.sync.on { color: #86efac; } .sync.wait { color: #fcd34d; } .sync.off { color: var(--muted); }
+.btn.small { padding: 5px 12px; font-size: 13px; text-decoration: none; color: inherit; }
+.src { font-size: 13px; margin: 4px 0 0; color: var(--muted); }
+.table a { color: inherit; text-decoration: underline dotted; }
+@media (max-width: 900px) { .sync { order: 4; } }

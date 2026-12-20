@@ -1,0 +1,11 @@
+{
+  "name": "code-ai-7-offline-ai",
+  "private": true,
+  "type": "module",
+  "description": "Vizhi (driver drowsiness) and Thiran (sports talent) with a zero-dependency Node + SQLite backend",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node server/test.js"
+  }
+}
